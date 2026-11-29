@@ -155,7 +155,7 @@ namespace KiwiAccessible
             covers.CheckedChanged += (s, e) => Fill(false);
             sort.SelectedIndexChanged += (s, e) =>
             {
-                if (sort.SelectedIndex == 4 && MyPosition() == null)
+                if (sort.SelectedIndex == ReceiverDirectory.SortNearest && MyPosition() == null)
                 {
                     var v = AskDialog.Ask(this, "Your location", "To sort by distance, type your grid locator (for example IO91wm) or latitude and longitude (for example 51.5, -0.1):", settings.MyLocation);
                     if (v != null) settings.MyLocation = v;
@@ -215,10 +215,13 @@ namespace KiwiAccessible
 
         public static ReceiverDirectory.Result CacheOrNull => cache;
 
-        public static string Describe(Receiver r, (double lat, double lon)? me, bool favourite)
+        public static string Describe(Receiver r, (double lat, double lon)? me, bool favourite, bool countryFirst = false)
         {
             var parts = new List<string> { r.Name == "" ? Net.HostKey(r.Url) : r.Name };
             if (r.Location != "" && r.Name.IndexOf(r.Location, StringComparison.OrdinalIgnoreCase) < 0) parts.Add(r.Location);
+            // the country, unless the owner's own text already says it
+            bool said = (r.Name + " " + r.Location).IndexOf(r.Country, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!countryFirst && r.Country != Countries.Unknown && !said) parts.Add(r.Country);
             if (r.Offline) parts.Add("offline");
             else if (r.Free >= 0) parts.Add(r.Free == 0 ? "all channels in use" : $"{r.Free} of {r.Channels} channels free");
             if (r.Antenna != "") parts.Add("antenna " + r.Antenna);
@@ -227,7 +230,8 @@ namespace KiwiAccessible
                 parts.Add($"{ReceiverDirectory.DistanceKm(me.Value.lat, me.Value.lon, r.Lat.Value, r.Lon.Value):N0} km");
             if (favourite) parts.Add("favourite");
             if (r.Sources.Count == 1 && r.Sources[0] == "skywavelinux") parts.Add("from an older list");
-            return string.Join(", ", parts);
+            var line = string.Join(", ", parts);
+            return countryFirst ? r.Country + ": " + line : line;
         }
 
         void Fill(bool selectCurrent)
@@ -246,7 +250,8 @@ namespace KiwiAccessible
                         shown.Add(new Receiver { Name = f.Name, Url = f.Url });
             list.BeginUpdate();
             list.Items.Clear();
-            foreach (var r in shown) list.Items.Add(Describe(r, me, settings.IsFavourite(r.Url)));
+            bool byCountry = sort.SelectedIndex == ReceiverDirectory.SortCountry;
+            foreach (var r in shown) list.Items.Add(Describe(r, me, settings.IsFavourite(r.Url), byCountry));
             if (shown.Count == 0) list.Items.Add("No receivers match.");
             list.EndUpdate();
             string want = selectCurrent ? current : keep;
@@ -302,6 +307,7 @@ namespace KiwiAccessible
             sb.AppendLine("Name: " + (r.Name == "" ? "not given" : r.Name));
             sb.AppendLine("Address: " + r.Url);
             if (r.Location != "") sb.AppendLine("Location: " + r.Location);
+            sb.AppendLine("Country: " + (r.Country == Countries.Unknown ? "not known" : r.Country));
             if (r.Grid != "") sb.AppendLine("Grid locator: " + r.Grid);
             if (me != null && r.Lat.HasValue && r.Lon.HasValue) sb.AppendLine($"Distance: {ReceiverDirectory.DistanceKm(me.Value.lat, me.Value.lon, r.Lat.Value, r.Lon.Value):N0} km");
             if (r.Offline) sb.AppendLine("Status: offline");

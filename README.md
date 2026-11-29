@@ -16,6 +16,10 @@ The receiver list is gathered from every public KiwiSDR directory that can be re
 
 That is about 1,400 receivers. Each line in the list reads: name, location, free channels, antenna, signal-to-noise score, and distance if you have set your location. Emoji, flags and symbols in receiver names are removed so a screen reader doesn't read them out.
 
+The list can be sorted by country, town, name, most free channels, best signal-to-noise or distance from you. Sorting by country puts the country at the start of each line, for example "Canada: VA3XA HF SDR, Ottawa...". Typing a country in the search box, such as `germany`, finds every receiver there, even ones whose owner wrote only the town.
+
+Owners describe their location in their own words, so the program works out the country itself. If the location text names a country, in English, in its own language or as a short form such as UK, USA or NZ, that country is used. Otherwise the receiver's position is looked up in built-in country borders. Receivers with neither go at the end under "Unknown".
+
 Every KiwiSDR owner decides whether programs other than the receiver's own web page may connect, and how many. Receivers that allow none are left out of the list. If a receiver turns the program away, it says so and leaves that receiver out from then on.
 
 ## Speech
@@ -88,6 +92,8 @@ In the receiver list: type to search, Down arrow moves to the list, Enter connec
 
 Numbers from 30 up are kHz; numbers below 30 are MHz. So `9580` and `9.58` both tune to 9580 kHz. Add `k` to force kHz (`15k`) or `m` to force MHz. A band name on its own, such as `31m`, `49m` or `20m`, goes to that band.
 
+You can tune while not connected: the program keeps the frequency and uses it when you connect. Each tuning announcement then ends with "not connected", or "still connecting" while a connection is starting.
+
 ## Time limits
 
 Many receivers disconnect listeners who don't tune for a while, or limit each person's time per day. The program warns five minutes and one minute before an inactivity timeout. Tuning, or pressing Ctrl+K, resets the timer. Ctrl+4 says how much time is left.
@@ -136,11 +142,12 @@ Settings, bookmarks and favourites are saved in `%APPDATA%\KiwiSDR Accessible\se
 
    The program is `bin\Release\net48\KiwiAccessible.exe`. The NAudio and NVDA libraries are stored inside it.
 
-Self-tests: `KiwiAccessible.exe --selftest parse out.txt` checks the number, name and band handling. `KiwiAccessible.exe --selftest directory out.txt` loads every receiver directory and summarises them.
+Self-tests: `KiwiAccessible.exe --selftest parse out.txt` checks the number, name and band handling. `KiwiAccessible.exe --selftest directory out.txt` loads every receiver directory and summarises them. `KiwiAccessible.exe --selftest countries out.txt` shows how each receiver's country was found.
 
 ## Credits and licence
 
 - **KiwiSDR** by John Seamons: the receiver protocol follows [kiwiclient](https://github.com/jks-prv/kiwiclient) and the [KiwiSDR](https://github.com/jks-prv/KiwiSDR) server and web client.
+- **Country borders:** [Natural Earth](https://www.naturalearthdata.com) 1:50m countries (public domain), converted by `tools/ne2bin.py` into `data/countries.bin.gz`.
 - **Receiver lists:** kiwisdr.com, rx.linkfanel.net (dyatlov map maker by Pierre Ynard), receiverbook.de and rx.skywavelinux.com.
 - **NAudio:** audio output (MIT licence).
 - **NVDA Controller Client:** speech through NVDA, by NV Access (LGPL 2.1). Its licence is in `native/`.

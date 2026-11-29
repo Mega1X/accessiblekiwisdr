@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 
 namespace KiwiAccessible
 {
+    class ReceiverOfflineException : Exception { }
+
     enum StopReason { Closed, Busy, AppsLimited, NeedPassword, Down, Kicked, DailyLimit, Inactivity, Redirect, Failed, Lost }
 
     class KiwiStop
@@ -251,10 +253,17 @@ namespace KiwiAccessible
                 stop.Reason = StopReason.Failed;
                 stop.Message = silentMessage;
             }
+            catch (ReceiverOfflineException) when (gen == generation)
+            {
+                stop.Reason = StopReason.Down;
+                stop.Message = "This receiver is offline: kiwisdr.com's relay says it isn't connected at the moment.";
+            }
             catch (Exception e)
             {
                 if (gen != generation) return;
                 var inner = e.InnerException?.Message;
+                if (!Ready && (inner ?? e.Message).Contains("(404)"))
+                    inner = "nothing at this address answers as a KiwiSDR (404 Not Found). The receiver may be offline or have moved.";
                 stop.Reason = Ready ? StopReason.Lost : StopReason.Failed;
                 stop.Message = (Ready ? "Connection lost: " : "Could not connect: ") + (e is OperationCanceledException ? "no answer from the receiver" : (inner ?? e.Message));
             }
@@ -290,12 +299,16 @@ namespace KiwiAccessible
                 using (var http = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) })
                 {
                     http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", Net.UserAgent);
-                    for (int hop = 0; hop < 5; hop++)
+                    for (int hop = 0; hop < 8; hop++)
                     {
                         var probe = new Uri($"{here.Scheme}://{here.Host}:{here.Port}/status");
                         using (var resp = await http.GetAsync(probe, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
                         {
                             int code = (int)resp.StatusCode;
+                            // kiwisdr.com's relay ends its chain this way when the receiver isn't connected to it
+                            bool notFound = resp.Headers.TryGetValues("X-Kiwi", out var xk) && xk.Any(v => v.IndexOf("not_found", StringComparison.OrdinalIgnoreCase) >= 0)
+                                || resp.Headers.Location?.OriginalString.IndexOf("kiwi_not_found", StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (notFound) throw new ReceiverOfflineException();
                             if (code < 300 || code > 399 || resp.Headers.Location == null) break;
                             var next = resp.Headers.Location.IsAbsoluteUri ? resp.Headers.Location : new Uri(probe, resp.Headers.Location);
                             if (next.Scheme != "http" && next.Scheme != "https") break;
@@ -305,6 +318,7 @@ namespace KiwiAccessible
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (ReceiverOfflineException) { throw; }
             catch { /* no status page or no answer: try the address as given */ }
             return here;
         }

@@ -26,6 +26,8 @@ namespace KiwiAccessible
         public readonly List<string> Sources = new List<string>();
 
         public string Key => Net.HostKey(Url);
+        string country;
+        public string Country => country ?? (country = Countries.Of(this));
         public int Free => Users >= 0 && Channels > 0 ? Math.Max(0, Channels - Users) : -1;
 
         // Lowest and highest frequency in kHz, from "0-30000000" style bands.
@@ -307,7 +309,8 @@ namespace KiwiAccessible
 
         // ---------- searching and sorting ----------
 
-        public static readonly string[] SortNames = { "Location", "Name", "Most free channels", "Best signal-to-noise", "Nearest to me" };
+        public static readonly string[] SortNames = { "Country", "Town", "Name", "Most free channels", "Best signal-to-noise", "Nearest to me" };
+        public const int SortCountry = 0, SortTown = 1, SortName = 2, SortFree = 3, SortSnr = 4, SortNearest = 5;
 
         public static double DistanceKm(double lat1, double lon1, double lat2, double lon2)
         {
@@ -328,19 +331,24 @@ namespace KiwiAccessible
                 if (favouritesOnly != null && !favouritesOnly.Contains(r.Key)) return false;
                 if (coversKHz.HasValue && r.Range is var rg && rg.HasValue && (coversKHz < rg.Value.lo || coversKHz > rg.Value.hi)) return false;
                 if (words.Length == 0) return true;
-                var hay = (r.Name + " " + r.Location + " " + r.Antenna + " " + r.Url + " " + r.Grid + " " + r.Hardware).ToLowerInvariant();
+                var hay = (r.Name + " " + r.Location + " " + r.Country + " " + r.Antenna + " " + r.Url + " " + r.Grid + " " + r.Hardware).ToLowerInvariant();
                 return words.All(w => hay.Contains(w));
             });
+            var cmp = StringComparer.CurrentCultureIgnoreCase;
             switch (sort)
             {
-                case 1: q = q.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase); break;
-                case 2: q = q.OrderByDescending(r => r.Free).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase); break;
-                case 3: q = q.OrderByDescending(r => r.Snr).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase); break;
-                case 4:
+                case SortName: q = q.OrderBy(r => r.Name, cmp); break;
+                case SortFree: q = q.OrderByDescending(r => r.Free).ThenBy(r => r.Name, cmp); break;
+                case SortSnr: q = q.OrderByDescending(r => r.Snr).ThenBy(r => r.Name, cmp); break;
+                case SortNearest:
                     if (myLat.HasValue && myLon.HasValue)
                         q = q.OrderBy(r => r.Lat.HasValue && r.Lon.HasValue ? DistanceKm(myLat.Value, myLon.Value, r.Lat.Value, r.Lon.Value) : double.MaxValue);
                     break;
-                default: q = q.OrderBy(r => r.Location == "" ? "￿" : r.Location, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase); break;
+                case SortTown: q = q.OrderBy(r => r.Location == "" ? "￿" : r.Location, cmp).ThenBy(r => r.Name, cmp); break;
+                default:   // country, then town, then name; unknown countries last
+                    q = q.OrderBy(r => r.Country == Countries.Unknown ? 1 : 0).ThenBy(r => r.Country, cmp)
+                         .ThenBy(r => r.Location == "" ? "￿" : r.Location, cmp).ThenBy(r => r.Name, cmp);
+                    break;
             }
             return q.ToList();
         }

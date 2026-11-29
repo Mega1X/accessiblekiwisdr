@@ -12,7 +12,7 @@ namespace KiwiAccessible
 {
     partial class MainForm : Form
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         public static string UserAgent => "KiwiSDR-Accessible/" + Version;
 
         readonly StartOptions options;

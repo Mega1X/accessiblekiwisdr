@@ -9,7 +9,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>KiwiAccessible</AssemblyName>
     <RootNamespace>KiwiAccessible</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>KiwiSDR Accessible</Product>
     <Description>Screen-reader friendly client for KiwiSDR receivers</Description>
     <Copyright>GPL-3.0</Copyright>
@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="native\nvdaControllerClient.dll" LogicalName="native.nvdaControllerClient.dll" />
+    <EmbeddedResource Include="data\countries.bin.gz" LogicalName="data.countries.bin.gz" />
     <None Remove="tests\**" />
     <Compile Remove="tests\**" />
   </ItemGroup>

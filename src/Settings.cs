@@ -81,7 +81,9 @@ namespace KiwiAccessible
                 s.SpeakInBackground = j.Truthy("speakInBackground");
                 s.GlobalHotkeys = j.Truthy("globalHotkeys");
                 s.MyLocation = j.Str("myLocation");
-                s.ServerSort = (int)(j.Num("serverSort") ?? 0);
+                // "sortBy" holds the name; older versions saved only a position, before Country was added at the top
+                int sortAt = Array.IndexOf(ReceiverDirectory.SortNames, j.Str("sortBy"));
+                s.ServerSort = sortAt >= 0 ? sortAt : j.Num("serverSort") is double old && old >= 1 ? (int)old + 1 : 0;
                 if (j.Get("freeOnly") != null) s.FreeOnly = j.Truthy("freeOnly");
                 s.RecordFolder = j.Str("recordFolder");
                 if (j.Arr("bookmarks") is IList bl)
@@ -111,7 +113,7 @@ namespace KiwiAccessible
                     ["lastUrl"] = LastUrl, ["freqKHz"] = FreqKHz, ["mode"] = Mode, ["stepKHz"] = StepKHz, ["volume"] = Volume,
                     ["agc"] = Agc, ["manualGain"] = ManualGain, ["noiseBlanker"] = NoiseBlanker, ["noiseReduction"] = NoiseReduction,
                     ["compression"] = Compression, ["announce"] = Announce, ["speakInBackground"] = SpeakInBackground,
-                    ["globalHotkeys"] = GlobalHotkeys, ["myLocation"] = MyLocation, ["serverSort"] = ServerSort, ["freeOnly"] = FreeOnly,
+                    ["globalHotkeys"] = GlobalHotkeys, ["myLocation"] = MyLocation, ["sortBy"] = ReceiverDirectory.SortNames[Math.Max(0, Math.Min(ReceiverDirectory.SortNames.Length - 1, ServerSort))], ["freeOnly"] = FreeOnly,
                     ["recordFolder"] = RecordFolder,
                     ["bookmarks"] = Bookmarks.Select(b => new Dictionary<string, object> { ["name"] = b.Name, ["kHz"] = b.KHz, ["mode"] = b.Mode }).ToList(),
                     ["webPageOnly"] = WebPageOnly,

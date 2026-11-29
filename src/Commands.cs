@@ -309,8 +309,10 @@ namespace KiwiAccessible
                 lastBandAnnounced = band?.Name;
                 if (Ann("band")) bandText = band != null ? ", " + band.Name : ", out of band";
             }
-            var t = Fmt.KHz(conn.FreqKHz) + bandText;
-            if (Ann("freq") || bandText != "") Say(t); else AddHistory(t);
+            // The frequency is kept while there's no connection and sent when one starts; say so, as nothing can be heard.
+            var state = conn.Ready ? "" : connecting ? ", still connecting" : ", not connected";
+            var t = Fmt.KHz(conn.FreqKHz) + bandText + state;
+            if (Ann("freq") || bandText != "" || state != "") Say(t); else AddHistory(t);
         }
 
         void TuneStep(int dir, string arg, double? fixedStep = null)

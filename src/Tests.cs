@@ -25,6 +25,7 @@ namespace KiwiAccessible
                 {
                     case "directory": File.WriteAllText(outFile, DirectoryTest(), new UTF8Encoding(false)); return 0;
                     case "script": return Script(outFile, args.Skip(3).ToArray());
+                    case "countries": File.WriteAllText(outFile, CountryTest(), new UTF8Encoding(false)); return 0;
                     case "parse": File.WriteAllText(outFile, ParseTest(), new UTF8Encoding(false)); return 0;
                     default: File.WriteAllText(outFile, "unknown mode " + mode); return 2;
                 }
@@ -45,11 +46,51 @@ namespace KiwiAccessible
             sb.AppendLine($"total {res.Receivers.Count}");
             sb.AppendLine($"with free channel {res.Receivers.Count(r => r.Free > 0)}, unknown users {res.Receivers.Count(r => r.Free < 0)}");
             sb.AppendLine($"listed by 2 or more {res.Receivers.Count(r => r.Sources.Count > 1)}");
-            var list = ReceiverDirectory.Filter(res.Receivers, "", true, null, 2, null, null, 9580);
+            var list = ReceiverDirectory.Filter(res.Receivers, "", true, null, ReceiverDirectory.SortFree, null, null, 9580);
             sb.AppendLine("first 15, most free, covering 9580:");
             foreach (var r in list.Take(15)) sb.AppendLine("  " + ReceiverDialog.Describe(r, (51.5, -0.1), false) + "  [" + r.Url + "]");
             sb.AppendLine("names with odd characters left after cleaning:");
             foreach (var r in res.Receivers.Where(r => r.Name.Any(c => c > 0x2000 && !char.IsLetter(c))).Take(10)) sb.AppendLine("  " + r.Name);
+            return sb.ToString();
+        }
+
+        // How each receiver's country was found, with every one where the text and the coordinates disagree.
+        static string CountryTest()
+        {
+            Net.UserAgent = MainForm.UserAgent;
+            var sb = new StringBuilder();
+            foreach (var (t, lat, lon) in new[] { ("Bonn", 50.73, 7.1), ("Atlanta, Georgia", 33.75, -84.39), ("Tbilisi", 41.7, 44.8), ("Trenton, New Jersey", double.NaN, 0),
+                ("Milford, PA USA", double.NaN, 0), ("Chichester UK", double.NaN, 0), ("Città di San Marino, Republic of San Marino", double.NaN, 0), ("", 43.94, 12.45),
+                ("Neustadt, Deutschland", double.NaN, 0), ("Glenbeigh, Kerry / Ireland", double.NaN, 0), ("Hastings, NZ", double.NaN, 0), ("Ottawa", 45.42, -75.69), ("Holland, MA", 42.03, -72.14), ("Maurice, LA", double.NaN, 0), ("Jersey United Kingdom", 49.2, -2.19), ("Hsinchu, Taiwan, China", 24.78, 121.02), ("Panama City, Florida", double.NaN, 0),
+                ("", 0.0, 0.0), ("Las Cruces, New Mexico", double.NaN, 0), ("Southern Alberta 1", double.NaN, 0), ("", 50.06, -5.71), ("", 60.15, -1.15) })
+            {
+                var r = new Receiver { Location = t };
+                if (!double.IsNaN(lat)) { r.Lat = lat; r.Lon = lon; }
+                sb.AppendLine($"test \"{t}\" {(double.IsNaN(lat) ? "" : lat + "," + lon)} -> {r.Country}");
+            }
+            var res = ReceiverDirectory.Load().GetAwaiter().GetResult();
+            var all = res.Receivers;
+            int fromText = 0, fromPoint = 0, region = 0, unknown = 0;
+            var disagree = new List<string>();
+            foreach (var r in all)
+            {
+                var f = Countries.FromText(r.Location);
+                var t = f.Where(x => x.kind == Countries.Kind.Name).Select(x => x.country).FirstOrDefault();
+                var rg = f.Select(x => x.country).FirstOrDefault();
+                string p = r.Lat.HasValue && r.Lon.HasValue && !(r.Lat == 0 && r.Lon == 0) ? Countries.FromPoint(r.Lat.Value, r.Lon.Value) : null;
+                if (t != null) fromText++; else if (p != null) fromPoint++; else if (rg != null) region++; else unknown++;
+                if (f.Count > 0 && p != null && r.Country != p || t == null && f.Count > 0 && p != null && f[0].country != p) disagree.Add($"  chose {r.Country}, text {string.Join("+", f.Select(x => x.country + " " + x.kind))}, coordinates {p}: {r.Location} ({r.Lat}, {r.Lon}) {r.Name}");
+            }
+            sb.AppendLine($"total {all.Count}: from text {fromText}, from coordinates {fromPoint}, from a region {region}, unknown {unknown}");
+            sb.AppendLine($"disagreements {disagree.Count}:");
+            foreach (var d in disagree) sb.AppendLine(d);
+            sb.AppendLine("unknown:");
+            foreach (var r in all.Where(r => r.Country == Countries.Unknown)) sb.AppendLine($"  {r.Location} ({r.Lat}, {r.Lon}) grid {r.Grid} {r.Name}");
+            sb.AppendLine("countries:");
+            foreach (var g in all.GroupBy(r => r.Country).OrderByDescending(g => g.Count())) sb.AppendLine($"  {g.Key} {g.Count()}");
+            sb.AppendLine("first 25 by country:");
+            foreach (var r in ReceiverDirectory.Filter(all, "", false, null, ReceiverDirectory.SortCountry, null, null, null).Take(25)) sb.AppendLine("  " + ReceiverDialog.Describe(r, null, false, true));
+            sb.AppendLine("search germany: " + ReceiverDirectory.Filter(all, "germany", false, null, 0, null, null, null).Count);
             return sb.ToString();
         }
 
